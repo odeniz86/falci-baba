@@ -1,0 +1,62 @@
+{
+  "project_info": {
+    "project_number": "809267190343",
+    "project_id": "falci-baba-225ad",
+    "storage_bucket": "falci-baba-225ad.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:809267190343:android:0e434b779d6680f04c2f62",
+        "android_client_info": {
+          "package_name": "com.falcibaba.falci_baba"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "809267190343-609v8vad44nihm8mobdncaqfsekm4c3a.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.falcibaba.falci_baba",
+            "certificate_hash": "c545f6c568ee204b5f6fa931e7a214a3a1b6ca45"
+          }
+        },
+        {
+          "client_id": "809267190343-q46nfddukr2q1ugfd708egkrbjrat3m1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.falcibaba.falci_baba",
+            "certificate_hash": "4bf5722a1f6338b16bf6dd1adcc287f0b7e1e2f7"
+          }
+        },
+        {
+          "client_id": "809267190343-oj1scag8kocr2i34treei3ikrl9ij5dp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAH-jRft4IaN06ZR1ck8812FnukvC9nV-A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "809267190343-oj1scag8kocr2i34treei3ikrl9ij5dp.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "809267190343-5itim03l4eb1g56vs3f44bj7sjqb7p87.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.falcibaba.falciBaba"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
