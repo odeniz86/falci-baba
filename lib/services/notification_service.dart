@@ -26,12 +26,20 @@ class NotificationService {
   var _localReady = false;
   var _tzReady = false;
 
+  /// Bildirime dokunulunca (ör. fortune_ready).
+  void Function(String? payload)? onNotificationTap;
+
+  static const payloadFortuneReady = 'fortune_ready';
+
   Future<void> initLocal() async {
     if (_localReady) return;
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     const ios = DarwinInitializationSettings();
     await _local.initialize(
       settings: const InitializationSettings(android: android, iOS: ios),
+      onDidReceiveNotificationResponse: (response) {
+        onNotificationTap?.call(response.payload);
+      },
     );
     final androidPlugin = _local.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
@@ -52,6 +60,19 @@ class NotificationService {
       ),
     );
     _localReady = true;
+
+    try {
+      final launch = await _local.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp == true) {
+        final payload = launch!.notificationResponse?.payload;
+        // Bir kare sonra: navigator hazır olsun
+        Future<void>.delayed(const Duration(milliseconds: 600), () {
+          onNotificationTap?.call(payload);
+        });
+      }
+    } catch (e) {
+      debugPrint('Launch notification: $e');
+    }
   }
 
   Future<void> initFcm() async {
@@ -121,7 +142,8 @@ class NotificationService {
           ongoing: true,
           autoCancel: false,
           playSound: false,
-          category: AndroidNotificationCategory.progress,
+          category: AndroidNotificationCategory.status,
+          showWhen: false,
         ),
       ),
     );
@@ -141,6 +163,7 @@ class NotificationService {
       id: fortuneReadyId,
       title: 'FALCI BABA',
       body: 'Fincanın soğudu, falın hazır canım!',
+      payload: payloadFortuneReady,
     );
   }
 
@@ -184,6 +207,7 @@ class NotificationService {
       when: when,
       title: 'FALCI BABA',
       body: 'Fincanın soğudu, falın hazır canım!',
+      payload: payloadFortuneReady,
     );
     if (!ok) {
       debugPrint('Fal bildirimi zamanlanamadı — pending olarak bırakıldı');
@@ -227,12 +251,14 @@ class NotificationService {
     required int id,
     required String title,
     required String body,
+    String? payload,
   }) async {
     await _local.show(
       id: id,
       title: title,
       body: body,
       notificationDetails: _details,
+      payload: payload,
     );
   }
 
@@ -242,13 +268,14 @@ class NotificationService {
     required DateTime when,
     required String title,
     required String body,
+    String? payload,
   }) async {
     _ensureTz();
     // DateTime.now() duvar saati → aynı bileşenlerle İstanbul TZ
     // (cihaz TR’deyse doğru; ofset sapmasın diye from kullan)
     final tzWhen = tz.TZDateTime.from(when, tz.local);
     if (!tzWhen.isAfter(tz.TZDateTime.now(tz.local))) {
-      await _showNow(id: id, title: title, body: body);
+      await _showNow(id: id, title: title, body: body, payload: payload);
       await _clearPendingPrefs();
       return true;
     }
@@ -268,6 +295,7 @@ class NotificationService {
           scheduledDate: tzWhen,
           notificationDetails: _details,
           androidScheduleMode: mode,
+          payload: payload,
         );
         debugPrint('Bildirim zamanlandı ($mode): $tzWhen (id=$id)');
         return true;

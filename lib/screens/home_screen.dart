@@ -177,9 +177,7 @@ class HomeScreen extends StatelessWidget {
               _InfoChip(
                 label: state.remainingQuota > 0
                     ? 'Kalan hak: ${state.remainingQuota}'
-                    : (state.quotaRenewAt != null
-                        ? 'Hak yenilenme: ${_renewLabel(state.quotaRenewAt!)}'
-                        : 'Hak doldu · reklam veya Premium'),
+                    : 'Hak doldu · reklam veya Premium',
                 icon: Icons.local_cafe_outlined,
               ),
               const SizedBox(height: 12),
@@ -294,11 +292,6 @@ class HomeScreen extends StatelessWidget {
     return '${d.day}.${d.month}.${d.year}';
   }
 
-  static String _renewLabel(DateTime d) {
-    final h = d.hour.toString().padLeft(2, '0');
-    final m = d.minute.toString().padLeft(2, '0');
-    return '${d.day}.${d.month} $h:$m';
-  }
 }
 
 class _ServiceCard extends StatelessWidget {

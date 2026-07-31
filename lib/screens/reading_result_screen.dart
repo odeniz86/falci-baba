@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../config/app_config.dart';
 import '../data/cup_symbols.dart';
 import '../models/fal_reading.dart';
+import '../services/fal_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/coffee_background.dart';
@@ -30,11 +31,20 @@ class _ReadingResultScreenState extends State<ReadingResultScreen> {
 
   FalReading get reading => widget.reading;
 
+  late final ({String text, bool? validCup}) _unwrapped =
+      FalService.unwrapFortuneText(reading.text);
+
+  bool get _effectiveRetake {
+    if (_unwrapped.validCup == true) return false;
+    if (_unwrapped.validCup == false) return true;
+    return reading.needsRetake;
+  }
+
   /// Ana fal metni: tek akış, paragraflara bölünmüş.
   String get _fullBody {
-    if (reading.needsRetake) return reading.text;
-    final fromText = reading.text.trim();
-    if (fromText.isNotEmpty) return fromText;
+    final cleaned = _unwrapped.text;
+    if (_effectiveRetake) return cleaned;
+    if (cleaned.isNotEmpty) return cleaned;
     // Eski kayıtlar: sections varsa akıcı birleştir
     final parts = <String>[];
     const order = [
@@ -48,9 +58,15 @@ class _ReadingResultScreenState extends State<ReadingResultScreen> {
     ];
     for (final key in order) {
       final v = reading.sections[key]?.trim();
-      if (v != null && v.isNotEmpty) parts.add(v);
+      if (v != null && v.isNotEmpty) {
+        parts.add(FalService.unwrapFortuneText(v).text);
+      }
     }
-    return parts.isEmpty ? reading.text : parts.join('\n\n');
+    return parts.isEmpty ? cleaned : parts.join('\n\n');
+  }
+
+  void _goHome() {
+    Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   List<String> get _paragraphs {
@@ -68,7 +84,7 @@ class _ReadingResultScreenState extends State<ReadingResultScreen> {
       if (!mounted) return;
       context.read<AppState>().clearPendingReveal();
     });
-    if (reading.isSpecial && !reading.needsRetake) {
+    if (reading.isSpecial && !_effectiveRetake) {
       _startTyping(_fullBody);
     } else {
       _visible = _fullBody;
@@ -132,19 +148,36 @@ class _ReadingResultScreenState extends State<ReadingResultScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final showSymbol = !reading.needsRetake &&
+    final showSymbol = !_effectiveRetake &&
         reading.cupSymbolId != null &&
         reading.cupSymbolId!.isNotEmpty;
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          if (_effectiveRetake) {
+            Navigator.of(context).pop();
+          } else {
+            _goHome();
+          }
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: _effectiveRetake
+              ? () => Navigator.of(context).pop()
+              : _goHome,
+        ),
         title: Text(
-          reading.needsRetake
+          _effectiveRetake
               ? 'Yeniden çekim'
               : (reading.isSpecial ? 'Özel seans' : 'Falın'),
         ),
         actions: [
-          if (!reading.needsRetake)
+          if (!_effectiveRetake)
             IconButton(
               onPressed: _share,
               icon: const Icon(Icons.ios_share_rounded),
@@ -170,7 +203,7 @@ class _ReadingResultScreenState extends State<ReadingResultScreen> {
               ),
               const SizedBox(height: 16),
             ],
-            if (reading.isSpecial && !reading.needsRetake) ...[
+            if (reading.isSpecial && !_effectiveRetake) ...[
               Text(
                 'Falcı Baba yazıyor…',
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -231,7 +264,7 @@ class _ReadingResultScreenState extends State<ReadingResultScreen> {
                   ),
             ),
             const SizedBox(height: 20),
-            if (reading.needsRetake)
+            if (_effectiveRetake)
               PrimaryCta(
                 label: 'Yeniden çek',
                 icon: Icons.camera_alt_rounded,
@@ -245,14 +278,14 @@ class _ReadingResultScreenState extends State<ReadingResultScreen> {
               ),
               const SizedBox(height: 10),
               OutlinedButton(
-                onPressed: () =>
-                    Navigator.of(context).popUntil((r) => r.isFirst),
+                onPressed: _goHome,
                 child: const Text('Ana sayfaya dön'),
               ),
             ],
           ],
         ),
       ),
+    ),
     );
   }
 }

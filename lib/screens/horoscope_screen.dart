@@ -161,9 +161,7 @@ class _SignPicker extends StatelessWidget {
           _QuotaBanner(
             label: state.remainingQuota > 0
                 ? 'Kalan fal hakkı: ${state.remainingQuota}'
-                : (state.quotaRenewAt != null
-                    ? 'Hak yenilenme: ${_renewLabel(state.quotaRenewAt!)}'
-                    : 'Hak doldu · reklam izle veya Premium'),
+                : 'Hak doldu · reklam izle veya Premium',
             icon: Icons.local_cafe_outlined,
           ),
         const SizedBox(height: 18),
@@ -229,15 +227,6 @@ class _SignPicker extends StatelessWidget {
     );
   }
 
-  static String _renewLabel(DateTime d) {
-    final now = DateTime.now();
-    final left = d.difference(now);
-    if (left.isNegative) return 'yakında';
-    final h = left.inHours;
-    final m = left.inMinutes.remainder(60);
-    if (h > 0) return '$h sa $m dk';
-    return '$m dk';
-  }
 }
 
 class _QuotaBanner extends StatelessWidget {

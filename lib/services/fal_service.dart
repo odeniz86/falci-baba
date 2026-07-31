@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -29,6 +30,109 @@ class FalService {
   static const _retakeDefault =
       'Canım, bu karede fal bakılacak bir fincan ve telve göremedim. '
       'Fincanın içini net çekip tekrar dene.';
+
+  /// Model bazen `text` içinde tekrar JSON döner veya JSON kesik gelir.
+  /// Kesik olsa bile `"text":"...` içeriğini çıkarır; ham JSON asla kalmaz.
+  static ({String text, bool? validCup}) unwrapFortuneText(String raw) {
+    var text = raw.trim();
+    bool? validCup;
+
+    for (var i = 0; i < 4; i++) {
+      if (!text.startsWith('{')) break;
+      try {
+        final decoded = jsonDecode(text);
+        if (decoded is! Map) break;
+        final map = Map<String, dynamic>.from(decoded);
+        if (map.containsKey('validCup')) {
+          validCup = map['validCup'] == true;
+        }
+        final inner = map['text'];
+        if (inner is String && inner.trim().isNotEmpty) {
+          text = inner.trim();
+          continue;
+        }
+        break;
+      } catch (_) {
+        break;
+      }
+    }
+
+    // Kesik / bozuk JSON kurtarma
+    if (text.startsWith('{') || text.contains('"validCup"')) {
+      final vc = RegExp(
+        r'"validCup"\s*:\s*(true|false)',
+        caseSensitive: false,
+      ).firstMatch(text);
+      if (vc != null) {
+        validCup = vc.group(1)!.toLowerCase() == 'true';
+      }
+      final extracted = _extractJsonStringField(text, 'text');
+      if (extracted != null && extracted.isNotEmpty) {
+        text = extracted;
+      }
+    }
+
+    // Hâlâ JSON gibi görünüyorsa kullanıcıya gösterme
+    final looksLikeJson = text.trimLeft().startsWith('{') &&
+        (text.contains('"validCup"') || text.contains('"text"'));
+    if (looksLikeJson) {
+      text = validCup == false
+          ? _retakeDefault
+          : 'Fal metni yarım kaldı canım. Biraz sonra tekrar dene.';
+    }
+
+    return (text: text, validCup: validCup);
+  }
+
+  /// `"key":"...` alanını (kesik string dahil) çıkarır.
+  static String? _extractJsonStringField(String raw, String key) {
+    final re = RegExp('"$key"\\s*:\\s*"');
+    final m = re.firstMatch(raw);
+    if (m == null) return null;
+    final buf = StringBuffer();
+    for (var i = m.end; i < raw.length; i++) {
+      final c = raw[i];
+      if (c == '\\' && i + 1 < raw.length) {
+        final n = raw[i + 1];
+        switch (n) {
+          case 'n':
+            buf.write('\n');
+            break;
+          case 'r':
+            buf.write('\r');
+            break;
+          case 't':
+            buf.write('\t');
+            break;
+          case '"':
+          case '\\':
+          case '/':
+            buf.write(n);
+            break;
+          case 'u':
+            if (i + 5 < raw.length) {
+              final hex = raw.substring(i + 2, i + 6);
+              final code = int.tryParse(hex, radix: 16);
+              if (code != null) {
+                buf.write(String.fromCharCode(code));
+                i += 5;
+                continue;
+              }
+            }
+            buf.write(n);
+            break;
+          default:
+            buf.write(n);
+        }
+        i++;
+        continue;
+      }
+      if (c == '"') break;
+      buf.write(c);
+    }
+    final out = buf.toString().trim();
+    return out.isEmpty ? null : out;
+  }
 
   Future<FalReading> readCup({
     required FalContext context,
@@ -107,13 +211,23 @@ class FalService {
       });
 
       final data = Map<String, dynamic>.from(result.data as Map);
-      final text = data['text'] as String? ?? '';
-      final needsRetake = data['needsRetake'] as bool? ?? false;
+      var text = data['text'] as String? ?? '';
+      var needsRetake = data['needsRetake'] as bool? ?? false;
+      final unwrapped = unwrapFortuneText(text);
+      text = unwrapped.text;
+      if (unwrapped.validCup == true) {
+        needsRetake = false;
+      } else if (unwrapped.validCup == false) {
+        needsRetake = true;
+      }
+
       final sections = <String, String>{};
       final rawSections = data['sections'];
       if (rawSections is Map) {
         rawSections.forEach((k, v) {
-          if (v != null) sections['$k'] = '$v';
+          if (v != null) {
+            sections['$k'] = unwrapFortuneText('$v').text;
+          }
         });
       }
 
@@ -186,7 +300,8 @@ class FalService {
   }
 
   String _retakeMessage(String text) {
-    final cleaned = text
+    final cleaned = unwrapFortuneText(text)
+        .text
         .replaceFirst(RegExp(r'^YENIDEN_CEKIM\s*', caseSensitive: false), '')
         .trim();
     return cleaned.isEmpty ? _retakeDefault : cleaned;

@@ -43,7 +43,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      SoundService.instance.stopAll();
+    } else if (state == AppLifecycleState.resumed) {
       context.read<AppState>().refreshPendingReveal().then((_) {
         if (mounted) _openReadyFalIfAny();
       });

@@ -194,6 +194,42 @@ function relationshipLabel(r?: string): string {
   }
 }
 
+function salvageBrokenFortuneJson(candidate: string): {
+  validCup: boolean | null;
+  text: string;
+} {
+  const vc = candidate.match(/"validCup"\s*:\s*(true|false)/i);
+  const validCup = vc ? vc[1].toLowerCase() === "true" : null;
+
+  const key = candidate.match(/"text"\s*:\s*"/);
+  if (!key || key.index == null) {
+    return { validCup, text: "" };
+  }
+  let i = key.index + key[0].length;
+  let out = "";
+  while (i < candidate.length) {
+    const c = candidate[i];
+    if (c === "\\") {
+      const n = candidate[i + 1];
+      if (n == null) break;
+      if (n === "n") out += "\n";
+      else if (n === "r") out += "\r";
+      else if (n === "t") out += "\t";
+      else if (n === "u" && i + 5 < candidate.length) {
+        const code = Number.parseInt(candidate.slice(i + 2, i + 6), 16);
+        out += Number.isFinite(code) ? String.fromCharCode(code) : n;
+        i += 5;
+      } else out += n;
+      i += 2;
+      continue;
+    }
+    if (c === '"') break;
+    out += c;
+    i++;
+  }
+  return { validCup, text: out.trim() };
+}
+
 function parseModelJson(raw: string): {
   validCup: boolean;
   text: string;
@@ -204,24 +240,63 @@ function parseModelJson(raw: string): {
   const candidate = fence?.[1]?.trim() ?? trimmed;
   const start = candidate.indexOf("{");
   const end = candidate.lastIndexOf("}");
-  if (start < 0 || end <= start) {
-    return { validCup: false, text: candidate, sections: {} };
-  }
-  const parsed = JSON.parse(candidate.slice(start, end + 1)) as {
-    validCup?: boolean;
-    text?: string;
-    sections?: Record<string, string>;
+
+  const tryParse = (slice: string) => {
+    const parsed = JSON.parse(slice) as {
+      validCup?: boolean;
+      text?: string;
+      sections?: Record<string, string>;
+    };
+    const sections: Record<string, string> = {};
+    if (parsed.sections && typeof parsed.sections === "object") {
+      for (const [k, v] of Object.entries(parsed.sections)) {
+        if (typeof v === "string" && v.trim()) sections[k] = v.trim();
+      }
+    }
+    // text alanı iç içe JSON olabilir
+    let text = String(parsed.text ?? "").trim();
+    let validCup = Boolean(parsed.validCup);
+    if (text.startsWith("{")) {
+      try {
+        const inner = parseModelJson(text);
+        if (inner.text) text = inner.text;
+        if (typeof parsed.validCup !== "boolean") validCup = inner.validCup;
+        else if (parsed.validCup === true) validCup = true;
+        Object.assign(sections, inner.sections);
+      } catch {
+        const salvaged = salvageBrokenFortuneJson(text);
+        if (salvaged.text) text = salvaged.text;
+        if (salvaged.validCup != null) validCup = salvaged.validCup;
+      }
+    }
+    return { validCup, text, sections };
   };
-  const sections: Record<string, string> = {};
-  if (parsed.sections && typeof parsed.sections === "object") {
-    for (const [k, v] of Object.entries(parsed.sections)) {
-      if (typeof v === "string" && v.trim()) sections[k] = v.trim();
+
+  if (start >= 0 && end > start) {
+    try {
+      return tryParse(candidate.slice(start, end + 1));
+    } catch {
+      // aşağıda salvage
     }
   }
+
+  const salvaged = salvageBrokenFortuneJson(candidate);
+  if (salvaged.text) {
+    return {
+      validCup: salvaged.validCup === true,
+      text: salvaged.text,
+      sections: {},
+    };
+  }
+
+  // Ham JSON kullanıcıya gitmesin
+  const looksJson = candidate.trimStart().startsWith("{");
   return {
-    validCup: Boolean(parsed.validCup),
-    text: String(parsed.text ?? "").trim(),
-    sections,
+    validCup: false,
+    text: looksJson
+      ? "Canım, bu karede fal bakılacak bir fincan ve telve göremedim. Fincanın içini net çekip tekrar dene."
+      : candidate,
+    sections: {},
   };
 }
 

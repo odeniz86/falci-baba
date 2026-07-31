@@ -97,17 +97,20 @@ class _TarotScreenState extends State<TarotScreen> {
     await state.setRitual(RitualKind.tarot);
     if (!mounted) return;
 
+    // Future builder dışında — her rebuild yeni kayıt üretmesin
+    final future = state.readTarot(
+      cards: labels,
+      spread: _need == 1 ? 'tek kart' : 'dün-bugün-yarın',
+      expert: widget.expert,
+    );
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ReadingLoadingScreen(
           kind: RitualKind.tarot,
           special: widget.expert != null,
           readerName: widget.expert?.name,
-          future: state.readTarot(
-            cards: labels,
-            spread: _need == 1 ? 'tek kart' : 'dün-bugün-yarın',
-            expert: widget.expert,
-          ),
+          future: future,
           onDone: (reading) {
             if (reading == null) {
               Navigator.of(context).pop();

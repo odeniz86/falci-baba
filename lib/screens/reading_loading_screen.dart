@@ -93,8 +93,8 @@ class _ReadingLoadingScreenState extends State<ReadingLoadingScreen>
         }
         if (widget.kind == RitualKind.tarot) {
           wait = premium
-              ? const Duration(minutes: 3)
-              : const Duration(minutes: 8);
+              ? AppConfig.fortuneWaitPremium
+              : AppConfig.fortuneWait;
         }
         _remaining = wait;
       }
@@ -154,10 +154,12 @@ class _ReadingLoadingScreenState extends State<ReadingLoadingScreen>
       }();
     } else if (state == AppLifecycleState.paused) {
       _appInForeground = false;
+      SoundService.instance.stopWaiting();
       _scheduleReadyNotif();
       NotificationService.instance.showWaitingOngoing();
     } else if (state == AppLifecycleState.inactive) {
       _appInForeground = false;
+      SoundService.instance.stopWaiting();
     }
   }
 

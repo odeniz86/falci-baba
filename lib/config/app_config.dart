@@ -19,10 +19,10 @@ class AppConfig {
   static const Duration quotaPeriod = Duration(hours: 24);
 
   /// Kahve falı gizli bekleme (ücretsiz). Kullanıcıya süre gösterilmez.
-  static const Duration fortuneWait = Duration(minutes: 15);
+  static const Duration fortuneWait = Duration(minutes: 20);
 
   /// Premium / özel seans — daha kısa gizli bekleme.
-  static const Duration fortuneWaitPremium = Duration(minutes: 5);
+  static const Duration fortuneWaitPremium = Duration(minutes: 7);
 
   /// TR pazarı: günlük hak + reklam ile ek hak.
   static const bool enforceDailyQuota = true;

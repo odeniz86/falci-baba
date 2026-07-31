@@ -19,6 +19,8 @@ class RewardedAdService {
   }
 
   Future<void> preload() async {
+    // Mock / emülatör denemesinde AdMob ağı yok — gereksiz hata logu üretme
+    if (AppConfig.useMock) return;
     if (_ad != null) return;
     if (_loading) {
       await _loadCompleter?.future;

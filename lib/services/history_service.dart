@@ -19,10 +19,17 @@ class HistoryService {
   Future<void> save(FalReading reading) async {
     final prefs = await SharedPreferences.getInstance();
     final list = prefs.getStringList(_key) ?? [];
-    list.insert(0, jsonEncode(reading.toJson()));
-    // Son 50 fal
-    final trimmed = list.take(50).toList();
-    await prefs.setStringList(_key, trimmed);
+    // Aynı id tekrar kaydedilmesin (route rebuild döngüsü)
+    final filtered = list.where((e) {
+      try {
+        final m = jsonDecode(e) as Map<String, dynamic>;
+        return m['id'] != reading.id;
+      } catch (_) {
+        return true;
+      }
+    }).toList();
+    filtered.insert(0, jsonEncode(reading.toJson()));
+    await prefs.setStringList(_key, filtered.take(50).toList());
   }
 
   Future<void> clear() async {

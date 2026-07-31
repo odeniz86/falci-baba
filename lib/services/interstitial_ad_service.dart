@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../config/ad_config.dart';
+import '../config/app_config.dart';
 
 /// Kısa tam ekran reklam (interstitial) — rüya tabiri vb.
 class InterstitialAdService {
@@ -13,6 +14,7 @@ class InterstitialAdService {
   static String get _unitId => AdConfig.interstitialUnitId;
 
   Future<void> preload() async {
+    if (AppConfig.useMock) return;
     if (_loading || _ad != null) return;
     _loading = true;
     await InterstitialAd.load(

@@ -228,17 +228,19 @@ class _CaptureScreenState extends State<CaptureScreen> {
     final limited = widget.specialTier ? images.take(2).toList() : images;
 
     if (!mounted) return;
+    // Future builder dışında — her rebuild yeni fal/geçmiş kaydı üretmesin
+    final future = state.readFortune(
+      limited,
+      special: widget.specialTier,
+      expert: widget.expert,
+    );
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ReadingLoadingScreen(
           kind: RitualKind.coffee,
           special: widget.specialTier || widget.expert != null,
           readerName: widget.expert?.name,
-          future: state.readFortune(
-            limited,
-            special: widget.specialTier,
-            expert: widget.expert,
-          ),
+          future: future,
           onDone: (reading) {
             if (reading == null) {
               Navigator.of(context).pop();

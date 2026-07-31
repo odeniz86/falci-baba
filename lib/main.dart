@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 
 import 'config/app_config.dart';
 import 'firebase_options.dart';
+import 'app_navigator.dart';
+import 'screens/reading_result_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/notification_service.dart';
 import 'services/rewarded_ad_service.dart';
@@ -76,6 +78,11 @@ Future<void> _deferredStartup(AppState appState) async {
 
   try {
     await NotificationService.instance.initLocal();
+    NotificationService.instance.onNotificationTap = (payload) {
+      if (payload == NotificationService.payloadFortuneReady) {
+        unawaited(_openFortuneFromNotification(appState));
+      }
+    };
     await NotificationService.instance.deliverPendingFortuneReadyIfDue();
   } catch (e) {
     debugPrint('Yerel bildirim init atlandı: $e');
@@ -89,10 +96,12 @@ Future<void> _deferredStartup(AppState appState) async {
     }
   }
 
-  try {
-    await RewardedAdService.initialize();
-  } catch (e) {
-    debugPrint('Ads init atlandı: $e');
+  if (!AppConfig.useMock) {
+    try {
+      await RewardedAdService.initialize();
+    } catch (e) {
+      debugPrint('Ads init atlandı: $e');
+    }
   }
 
   try {
@@ -108,6 +117,24 @@ Future<void> _deferredStartup(AppState appState) async {
   }
 }
 
+Future<void> _openFortuneFromNotification(AppState appState) async {
+  try {
+    await appState.refreshPendingReveal();
+    final reading = appState.readyUnseenReading ?? appState.lastReading;
+    if (reading == null) return;
+    final nav = appNavigatorKey.currentState;
+    if (nav == null) return;
+    // Zaten sonuç ekranındaysa tekrar açma
+    await nav.push(
+      MaterialPageRoute(
+        builder: (_) => ReadingResultScreen(reading: reading),
+      ),
+    );
+  } catch (e) {
+    debugPrint('Bildirimden fal açma: $e');
+  }
+}
+
 class FalciBabaApp extends StatelessWidget {
   const FalciBabaApp({super.key});
 
@@ -116,6 +143,7 @@ class FalciBabaApp extends StatelessWidget {
     return Consumer<AppState>(
       builder: (context, state, _) {
         return MaterialApp(
+          navigatorKey: appNavigatorKey,
           title: AppConfig.appName,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.of(state.ritual),

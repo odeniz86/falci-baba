@@ -52,9 +52,9 @@ android {
 
     buildTypes {
         release {
-            // WorkManager / Room sınıfları R8 ile silinmesin
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // Play R8 skorları: minify + shrink + optimize.txt (dar keep: proguard-rules.pro)
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -83,7 +83,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
 }
 
-// Emülatör/disk yarışında baseline.prof MD5 hatasını önle
+// Emülatör/disk yarışında baseline.prof MD5 hatasını önle (release AAB için de güvenli)
 tasks.configureEach {
     if (name.contains("ArtProfile", ignoreCase = true)) {
         enabled = false
